@@ -52,20 +52,45 @@ pip install -U autohedge
 ### Environment Variables
 
 ```bash
-# Jupiter API (token price & search tools)
+# Jupiter API (token price, search, order/execute tools)
 # Get a key at https://portal.jup.ag
 JUPITER_API_KEY=
 
-# OpenAI (experimental agents)
+# OpenAI / model providers
 OPENAI_API_KEY=
 ANTHROPIC_API_KEY=
 WORKSPACE_DIR="agent_workspace"
 
-# Trading
-WALLET_PRIVATE_KEY=""
+# Trading safety
+# Default safe mode. While DRY_RUN=true, execute_trade() refuses to
+# sign or submit any live Jupiter swap.
+DRY_RUN=true
+
+# Extra live-trading lock. Only set this to true together with
+# DRY_RUN=false when you intentionally want live trading.
+AUTOHEDGE_ENABLE_LIVE_TRADING=false
+
+# Burner wallet only. Never use your main wallet/private key.
+# Required only after disabling dry-run and enabling live trading.
+SOLANA_PRIVATE_KEY=""
 ```
 
 See `.env.example` for a full reference.
+
+### Live Trading Safety Gate
+
+`execute_trade()` is blocked by default. It will not sign or submit a
+Jupiter Ultra transaction while `DRY_RUN=true` or while
+`AUTOHEDGE_ENABLE_LIVE_TRADING` is unset/false.
+
+To intentionally allow live trading, both of these must be set:
+
+```bash
+DRY_RUN=false
+AUTOHEDGE_ENABLE_LIVE_TRADING=true
+```
+
+Only use a burner wallet with small test capital for live execution.
 
 ### Basic Usage
 

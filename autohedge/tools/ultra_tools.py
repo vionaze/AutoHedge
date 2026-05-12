@@ -17,6 +17,44 @@ from solders.transaction import VersionedTransaction
 JUPITER_ULTRA_BASE = "https://api.jup.ag/ultra/v1"
 
 
+def _env_flag(name: str, default: bool = False) -> bool:
+    """Return a boolean environment flag from common truthy/falsy strings."""
+    raw = os.getenv(name)
+    if raw is None:
+        return default
+
+    value = raw.strip().lower()
+    if value in {"1", "true", "yes", "y", "on"}:
+        return True
+    if value in {"0", "false", "no", "n", "off"}:
+        return False
+
+    return default
+
+
+def _ensure_live_trading_enabled() -> None:
+    """
+    Hard safety gate for live swap execution.
+
+    By default AutoHedge runs in dry-run mode. execute_trade() will not
+    sign or submit a Jupiter Ultra transaction unless DRY_RUN is explicitly
+    disabled and AUTOHEDGE_ENABLE_LIVE_TRADING is explicitly enabled.
+    """
+    if _env_flag("DRY_RUN", default=True):
+        raise RuntimeError(
+            "DRY_RUN is enabled; refusing to sign or execute a live "
+            "Jupiter swap. Set DRY_RUN=false only when you intentionally "
+            "want live trading with a burner wallet."
+        )
+
+    if not _env_flag("AUTOHEDGE_ENABLE_LIVE_TRADING", default=False):
+        raise RuntimeError(
+            "Live trading is locked. Set "
+            "AUTOHEDGE_ENABLE_LIVE_TRADING=true in addition to "
+            "DRY_RUN=false to allow execute_trade()."
+        )
+
+
 def _headers() -> Dict[str, str]:
     """
     Construct headers for requests to the Jupiter Ultra API.
@@ -159,6 +197,10 @@ def execute_trade(unsigned_transaction: str, request_id: str) -> str:
     """
     Sign the transaction with the wallet private key from .env and execute it (Jupiter Ultra).
 
+    Safety: this function is hard-gated by DRY_RUN. It refuses to sign or
+    submit a transaction unless DRY_RUN=false and
+    AUTOHEDGE_ENABLE_LIVE_TRADING=true are both set in the environment.
+
     The unsigned transaction (base64) from the `/order` response is signed using
     SOLANA_PRIVATE_KEY from .env, then submitted to Jupiter for execution.
 
@@ -189,6 +231,8 @@ def execute_trade(unsigned_transaction: str, request_id: str) -> str:
     --------
     >>> execute_trade("AQAAAAAAAAAAAAAAAA...", "b5e5f3a7-8c4d-4e2f-9a1b-3c6d8e0f2a4b")
     """
+    _ensure_live_trading_enabled()
+
     if not unsigned_transaction or not unsigned_transaction.strip():
         raise ValueError("unsigned_transaction is required")
     if not request_id or not request_id.strip():
